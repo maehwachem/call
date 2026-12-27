@@ -1,32 +1,15 @@
-const CACHE_NAME = "attend-pwa-v3"; // ← 숫자 올리기(중요)
-const ASSETS = [
-  "/call/?home=1",
-  "/call/",
-  "/call/index.html",
-  "/call/manifest.webmanifest",
-  "/call/icon-192.png",
-  "/call/icon-512.png",
-  "/call/sw.js"
-];
-
-self.addEventListener("install", (event) => {
-  self.skipWaiting();
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)));
-});
-
-self.addEventListener("activate", (event) => {
-  event.waitUntil(
-    Promise.all([
-      caches.keys().then((keys) =>
-        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-      ),
-      self.clients.claim()
-    ])
-  );
-});
-
-self.addEventListener("fetch", (event) => {
-  event.respondWith(
-    caches.match(event.request).then((cached) => cached || fetch(event.request))
-  );
+// Retire only the former /call/ offline app. No fetch handler or navigation.
+self.addEventListener('install', event => event.waitUntil(self.skipWaiting()));
+self.addEventListener('activate', event => {
+  event.waitUntil((async () => {
+    if (new URL(self.registration.scope).pathname !== '/call/') return;
+    try {
+      await Promise.allSettled([
+        caches.delete('attend-pwa-v1'),
+        caches.delete('attend-pwa-v3')
+      ]);
+    } finally {
+      await self.registration.unregister();
+    }
+  })());
 });
